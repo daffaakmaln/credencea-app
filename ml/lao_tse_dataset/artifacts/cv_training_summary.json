@@ -1,0 +1,45 @@
+{
+  "cv_comparison": [
+    {
+      "model": "HistGradientBoosting",
+      "cv_roc_auc": 0.9420454257526993,
+      "cv_accuracy": 0.9201216464028033,
+      "cv_recall_default": 0.7821869488536155,
+      "cv_precision_default": 0.8415778267116018,
+      "cv_f1_default": 0.8107569793174758
+    },
+    {
+      "model": "RandomForest_Balanced",
+      "cv_roc_auc": 0.9311790629487252,
+      "cv_accuracy": 0.9293013941176097,
+      "cv_recall_default": 0.7395061728395061,
+      "cv_precision_default": 0.9218637261853566,
+      "cv_f1_default": 0.8206278081282731
+    },
+    {
+      "model": "GradientBoosting",
+      "cv_roc_auc": 0.928827134686669,
+      "cv_accuracy": 0.9291856236339882,
+      "cv_recall_default": 0.7171075837742504,
+      "cv_precision_default": 0.9461622842240752,
+      "cv_f1_default": 0.8158026747938883
+    },
+    {
+      "model": "LogisticRegression",
+      "cv_roc_auc": 0.8718134100617547,
+      "cv_accuracy": 0.7974694796204156,
+      "cv_recall_default": 0.782716049382716,
+      "cv_precision_default": 0.524824596434391,
+      "cv_f1_default": 0.6283178105348145
+    }
+  ],
+  "best_model": "HistGradientBoosting",
+  "tuned_cv_roc_auc": 0.943036535097642,
+  "best_params": {
+    "clf__min_samples_leaf": 15,
+    "clf__max_leaf_nodes": 31,
+    "clf__max_iter": 300,
+    "clf__learning_rate": 0.05,
+    "clf__l2_regularization": 0.1
+  }
+}
