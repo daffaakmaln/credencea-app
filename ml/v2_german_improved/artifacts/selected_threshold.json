@@ -1,0 +1,19 @@
+{
+  "threshold_bad": 0.2,
+  "test_roc_auc": 0.7826190476190477,
+  "test_accuracy": 0.625,
+  "test_recall_bad": 0.8833333333333333,
+  "test_precision_bad": 0.4380165289256198,
+  "test_f1_bad": 0.585635359116022,
+  "test_confusion_matrix": [
+    [
+      53,
+      7
+    ],
+    [
+      68,
+      72
+    ]
+  ],
+  "test_cost_5_to_1": 103
+}
