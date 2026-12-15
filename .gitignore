@@ -3,3 +3,5 @@ __pycache__/
 *.db
 .env
 .agents
+graphify-out
+backend/ml_models/
