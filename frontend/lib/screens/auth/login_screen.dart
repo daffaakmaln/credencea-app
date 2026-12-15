@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_text_styles.dart';
+import '../../services/auth_service.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
-import '../../services/auth_service.dart';
 import '../home/home_screen.dart';
 import 'register_screen.dart';
 
@@ -16,12 +16,17 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  static const Color _inkPrimary = Color(0xFF0F172A);
+  static const Color _inkSecondary = Color(0xFF475569);
+  static const Color _errorColor = Color(0xFFB91C1C);
+  static const Color _errorBg = Color(0xFFFEE2E2);
+
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
-  bool _rememberMe = false;
   bool _isLoading = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
@@ -33,10 +38,13 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
       await AuthService.login(
-        email: _emailController.text,
+        email: _emailController.text.trim(),
         password: _passwordController.text,
       );
       if (!mounted) return;
@@ -47,12 +55,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      setState(() => _errorMessage = e.toString());
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -61,151 +64,189 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: AppColors.welcomeGradient,
-        ),
-        child: SafeArea(
+      backgroundColor: AppColors.gray200,
+      body: SafeArea(
+        child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 30.0, vertical: 24.0),
-            child: Form(
-              key: _formKey,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.gray900),
-                    onPressed: () => Navigator.pop(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: SvgPicture.asset(
-                      'assets/logo.svg',
-                      height: 70,
+                    icon: const Icon(Icons.arrow_back_rounded, size: 22),
+                    tooltip: 'Kembali',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Welcome Back',
-                    style: AppTextStyles.h1Bold(color: AppColors.blue900),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Sign in to your Credencea account',
-                    style: AppTextStyles.h4Medium(color: AppColors.gray900),
-                  ),
-                  const SizedBox(height: 32),
-                  CustomTextField(
-                    label: 'Email Address',
-                    hintText: 'name@example.com',
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    prefixIcon: const Icon(Icons.email_outlined, color: AppColors.gray700),
-                    validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Email is required';
-                      }
-                      if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(val)) {
-                        return 'Please enter a valid email';
-                      }
-                      return null;
-                    },
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: _inkPrimary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: AppColors.gray300),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(context),
                   ),
                   const SizedBox(height: 20),
-                  CustomTextField(
-                    label: 'Password',
-                    hintText: 'Enter your password',
-                    controller: _passwordController,
-                    isPassword: _obscurePassword,
-                    prefixIcon: const Icon(Icons.lock_outline, color: AppColors.gray700),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                        color: AppColors.gray700,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AppColors.gray300),
                     ),
-                    validator: (val) {
-                      if (val == null || val.isEmpty) {
-                        return 'Password is required';
-                      }
-                      if (val.length < 6) {
-                        return 'Password must be at least 6 characters';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: Checkbox(
-                              value: _rememberMe,
-                              activeColor: AppColors.blueCyan500,
-                              onChanged: (val) {
-                                setState(() {
-                                  _rememberMe = val ?? false;
-                                });
+                    child: Form(
+                      key: _formKey,
+                      child: AutofillGroup(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Center(
+                              child: SvgPicture.asset(
+                                'assets/logo.svg',
+                                height: 52,
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            Text(
+                              'Masuk ke Credencea',
+                              style: AppTextStyles.h2SemiBold(
+                                color: AppColors.blue900,
+                              ).copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Kelola pengajuan dan skor risiko kredit Anda.',
+                              style: AppTextStyles.h5Medium(
+                                color: _inkSecondary,
+                              ),
+                            ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 16),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: _errorBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.error_outline_rounded,
+                                      color: _errorColor,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        _errorMessage!,
+                                        style: AppTextStyles.h5Medium(
+                                          color: _errorColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 24),
+                            CustomTextField(
+                              label: 'Email',
+                              hintText: 'nama@email.com',
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              prefixIcon: const Icon(
+                                Icons.email_outlined,
+                                color: _inkSecondary,
+                              ),
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) {
+                                  return 'Email wajib diisi';
+                                }
+                                if (!RegExp(
+                                  r'^[^@]+@[^@]+\.[^@]+',
+                                ).hasMatch(val.trim())) {
+                                  return 'Format email tidak valid';
+                                }
+                                return null;
                               },
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Remember me',
-                            style: AppTextStyles.h5Medium(color: AppColors.gray900),
-                          ),
-                        ],
-                      ),
-                      TextButton(
-                        onPressed: () {},
-                        child: Text(
-                          'Forgot Password?',
-                          style: AppTextStyles.h5Medium(color: AppColors.blue500),
+                            const SizedBox(height: 16),
+                            CustomTextField(
+                              label: 'Password',
+                              hintText: 'Masukkan password',
+                              controller: _passwordController,
+                              isPassword: _obscurePassword,
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                                color: _inkSecondary,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Tampilkan password'
+                                    : 'Sembunyikan password',
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: _inkSecondary,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.isEmpty) {
+                                  return 'Password wajib diisi';
+                                }
+                                if (val.length < 6) {
+                                  return 'Password minimal 6 karakter';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 24),
+                            IgnorePointer(
+                              ignoring: _isLoading,
+                              child: Opacity(
+                                opacity: _isLoading ? 0.65 : 1,
+                                child: CustomButton(
+                                  text: _isLoading ? 'Memproses...' : 'Masuk',
+                                  onPressed: _handleLogin,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 28),
-                  CustomButton(
-                    text: _isLoading ? 'Signing In...' : 'Sign In',
-                    onPressed: _isLoading ? () {} : _handleLogin,
-                  ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        "Don't have an account? ",
-                        style: AppTextStyles.h5Medium(color: AppColors.gray900),
+                        'Belum punya akun?',
+                        style: AppTextStyles.h5Medium(color: _inkSecondary),
                       ),
-                      GestureDetector(
-                        onTap: () {
+                      TextButton(
+                        onPressed: () {
                           Navigator.pushReplacement(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const RegisterScreen(),
+                              builder: (_) => const RegisterScreen(),
                             ),
                           );
                         },
-                        child: Text(
-                          'Sign Up',
-                          style: AppTextStyles.h5Medium(color: AppColors.blue600).copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.blue800,
+                          minimumSize: const Size(48, 44),
                         ),
+                        child: const Text('Daftar'),
                       ),
                     ],
                   ),

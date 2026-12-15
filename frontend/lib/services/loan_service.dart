@@ -8,6 +8,7 @@ class LoanException implements Exception {
 
   @override
   String toString() => message;
+  //test
 }
 
 class LoanService {
@@ -37,11 +38,15 @@ class LoanService {
       final list = jsonDecode(response.body) as List<dynamic>;
       return list.cast<Map<String, dynamic>>();
     }
-    throw LoanException(_extractError(response, 'Gagal memuat riwayat pinjaman'));
+    throw LoanException(
+      _extractError(response, 'Gagal memuat riwayat pinjaman'),
+    );
   }
 
   /// Kirim pengajuan pinjaman baru (POST /loans)
-  static Future<Map<String, dynamic>> submitLoan(Map<String, dynamic> payload) async {
+  static Future<Map<String, dynamic>> submitLoan(
+    Map<String, dynamic> payload,
+  ) async {
     final token = await AuthService.getToken();
     if (token == null) {
       throw LoanException('Sesi tidak ditemukan, silakan login kembali');
@@ -59,6 +64,11 @@ class LoanService {
     if (response.statusCode == 201) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     }
-    throw LoanException(_extractError(response, 'Gagal mengirim pengajuan (${response.statusCode})'));
+    throw LoanException(
+      _extractError(
+        response,
+        'Gagal mengirim pengajuan (${response.statusCode})',
+      ),
+    );
   }
 }
