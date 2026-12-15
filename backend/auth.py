@@ -67,7 +67,7 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
     user = db.query(User).filter(User.email == form.username.strip().lower()).first()
     if not user or not verify_password(form.password, user.password_hash):
         raise HTTPException(401, "Email atau password salah")
-    token = create_access_token(user.user_id, user.role.role_name)
+    token = create_access_token(user.user_id, user.role.role_name, user.password_hash)
     return {
         "access_token": token,
         "token_type": "bearer",

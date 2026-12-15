@@ -54,6 +54,7 @@ class Employment(Base):
     applicant_id = Column(CHAR(5), ForeignKey("applicants.applicant_id"), unique=True, nullable=False)
     job_type = Column(String(50))
     employment_duration = Column(String(30))
+    monthly_income = Column(DECIMAL(15, 2), nullable=True)
 
     applicant = relationship("Applicant", back_populates="employment")
 
@@ -80,6 +81,8 @@ class LoanApplication(Base):
     purpose = Column(String(50))
     installment_rate = Column(Integer)
     guarantor = Column(String(30))
+    application_type = Column(String(20), default="new_card", server_default="new_card")
+    target_card_id = Column(CHAR(5), nullable=True)   # diisi untuk kenaikan limit
     status = Column(String(20), default="submitted")
     created_at = Column(DateTime, server_default=func.now())
 
@@ -108,3 +111,24 @@ class LoanReview(Base):
     decision = Column(String(10), nullable=False)
     notes = Column(Text)
     decided_at = Column(DateTime, server_default=func.now())
+
+# ---------- Kartu kredit & transaksi ----------
+class CreditCard(Base):
+    __tablename__ = "credit_cards"
+    card_id = Column(CHAR(5), primary_key=True)
+    applicant_id = Column(CHAR(5), ForeignKey("applicants.applicant_id"), nullable=False)
+    application_id = Column(CHAR(5), ForeignKey("loan_applications.application_id"), unique=True)
+    card_name = Column(String(50))
+    card_last4 = Column(CHAR(4), nullable=False)   # jangan simpan nomor kartu penuh
+    credit_limit = Column(DECIMAL(15, 2), nullable=False)
+    status = Column(String(20), default="active")
+    created_at = Column(DateTime, server_default=func.now())
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    transaction_id = Column(CHAR(5), primary_key=True)
+    card_id = Column(CHAR(5), ForeignKey("credit_cards.card_id"), nullable=False)
+    amount = Column(DECIMAL(15, 2), nullable=False)
+    merchant = Column(String(100))
+    created_at = Column(DateTime, server_default=func.now())

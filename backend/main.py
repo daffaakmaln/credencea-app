@@ -6,6 +6,9 @@ from database import Base, engine, get_db
 import models
 from auth import router as auth_router
 from loans import router as loans_router
+from customers import router as customers_router
+from wallet import router as wallet_router
+from profile_routes import router as profile_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -27,6 +30,9 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(loans_router)
+app.include_router(customers_router)
+app.include_router(wallet_router)
+app.include_router(profile_router)
 
 @app.get("/")
 def root():

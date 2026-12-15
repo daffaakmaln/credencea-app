@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -18,9 +20,14 @@ def hash_password(password: str) -> str:
 def verify_password(password: str, hashed: str) -> bool:
     return bcrypt.checkpw(password.encode(), hashed.encode())
 
-def create_access_token(user_id: str, role: str) -> str:
+def password_stamp(password_hash: str) -> str:
+    # Berubah setiap password diganti, sehingga token lama otomatis ditolak.
+    return hmac.new(SECRET_KEY.encode(), password_hash.encode(), hashlib.sha256).hexdigest()[:16]
+
+def create_access_token(user_id: str, role: str, password_hash: str) -> str:
     exp = datetime.now(timezone.utc) + timedelta(minutes=EXPIRE_MINUTES)
-    payload = {"sub": user_id, "role": role, "jti": uuid.uuid4().hex, "exp": exp}
+    payload = {"sub": user_id, "role": role, "jti": uuid.uuid4().hex, "exp": exp,
+               "pwd": password_stamp(password_hash)}
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 
 def decode_token(token: str) -> dict:
