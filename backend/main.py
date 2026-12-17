@@ -11,6 +11,8 @@ from wallet import router as wallet_router
 from profile_routes import router as profile_router
 from payments import router as payments_router
 from credit_score import router as score_router
+from analytics import router as analytics_router
+from autopay import debit_router, autopay_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -37,6 +39,9 @@ app.include_router(wallet_router)
 app.include_router(profile_router)
 app.include_router(payments_router)
 app.include_router(score_router)
+app.include_router(analytics_router)
+app.include_router(debit_router)
+app.include_router(autopay_router)
 
 @app.get("/")
 def root():

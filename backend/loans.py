@@ -39,6 +39,7 @@ class LoanIn(BaseModel):
     purpose: str
     installment_rate: int = Field(ge=1, le=4)  # skala 1-4 seperti data latih model
     guarantor: str
+    card_name: str | None = Field(None, max_length=50)
 
 class LimitIncreaseIn(LoanIn):
     card_id: str                              # loan_amount = limit baru yang diminta
@@ -55,6 +56,7 @@ def serialize(l: LoanApplication):
         "status": l.status,
         "application_type": l.application_type,
         "target_card_id": l.target_card_id,
+        "card_name": l.card_name,
         "created_at": l.created_at.isoformat() if l.created_at else None,
         "loan_amount": float(l.loan_amount),
         "duration_months": l.duration_months,
@@ -82,6 +84,7 @@ def serialize_detail(l: LoanApplication):
         "status": l.status,
         "application_type": l.application_type,
         "target_card_id": l.target_card_id,
+        "card_name": l.card_name,
         "created_at": _dt(l.created_at),
         "loan": {
             "loan_amount": float(l.loan_amount),
@@ -159,7 +162,8 @@ def process_application(db: Session, user, d: dict, application_type="new_card",
         loan_amount=d["loan_amount"], duration_months=d["duration_months"],
         purpose=d["purpose"], installment_rate=d["installment_rate"],
         guarantor=d["guarantor"], status="submitted",
-        application_type=application_type, target_card_id=card_id)
+        application_type=application_type, target_card_id=card_id,
+        card_name=d.get("card_name"))
     db.add(loan)
     db.flush()
 
@@ -197,6 +201,8 @@ def submit_limit_increase(data: LimitIncreaseIn, db: Session = Depends(get_db),
                                         LoanApplication.status == "pending_review").first():
         raise HTTPException(409, "Masih ada pengajuan kenaikan limit yang sedang direview")
     d = data.model_dump(exclude={"card_id"})
+    if not d.get("card_name"):
+        d["card_name"] = card.card_name
     return process_application(db, user, d, "limit_increase", card.card_id)
 
 # ---------- USER: lihat pengajuan sendiri ----------
