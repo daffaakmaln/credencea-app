@@ -1,5 +1,5 @@
 from sqlalchemy import (Column, Integer, String, Boolean, DECIMAL, CHAR, Text,
-                        ForeignKey, DateTime, func)
+                        ForeignKey, DateTime, Date, func)
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -119,6 +119,9 @@ class CreditCard(Base):
     applicant_id = Column(CHAR(5), ForeignKey("applicants.applicant_id"), nullable=False)
     application_id = Column(CHAR(5), ForeignKey("loan_applications.application_id"), unique=True)
     card_name = Column(String(50))
+    expiry_date = Column(String(7))                       # "05/29"
+    due_day = Column(Integer, default=1, server_default="1")
+    min_payment_rate = Column(DECIMAL(5, 4), default=0.10, server_default="0.10")
     card_last4 = Column(CHAR(4), nullable=False)   # jangan simpan nomor kartu penuh
     credit_limit = Column(DECIMAL(15, 2), nullable=False)
     status = Column(String(20), default="active")
@@ -132,3 +135,13 @@ class Transaction(Base):
     amount = Column(DECIMAL(15, 2), nullable=False)
     merchant = Column(String(100))
     created_at = Column(DateTime, server_default=func.now())
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    payment_id = Column(CHAR(5), primary_key=True)
+    card_id = Column(CHAR(5), ForeignKey("credit_cards.card_id"), nullable=False)
+    amount = Column(DECIMAL(15, 2), nullable=False)
+    due_date = Column(Date, nullable=False)
+    paid_at = Column(DateTime, nullable=True)
+    status = Column(String(20), default="unpaid")   # unpaid | paid | overdue

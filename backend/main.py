@@ -9,6 +9,8 @@ from loans import router as loans_router
 from customers import router as customers_router
 from wallet import router as wallet_router
 from profile_routes import router as profile_router
+from payments import router as payments_router
+from credit_score import router as score_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -33,6 +35,8 @@ app.include_router(loans_router)
 app.include_router(customers_router)
 app.include_router(wallet_router)
 app.include_router(profile_router)
+app.include_router(payments_router)
+app.include_router(score_router)
 
 @app.get("/")
 def root():
