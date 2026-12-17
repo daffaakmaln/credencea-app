@@ -22,6 +22,7 @@ class IssueCardIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     application_id: str
+    bank_name: str | None = Field(None, max_length=50)
     card_name: str = Field(min_length=1, max_length=50)
     due_day: int = Field(1, ge=1, le=28)
 
@@ -69,6 +70,7 @@ def serialize_card(db: Session, c: CreditCard):
     limit = float(c.credit_limit)
     return {
         "card_id": c.card_id,
+        "bank_name": c.bank_name,
         "card_name": c.card_name,
         "holder_name": owner.full_name if owner else None,
         "masked_number": f"**** **** **** {c.card_last4}",
@@ -171,6 +173,7 @@ def issue_card(data: IssueCardIn, db: Session = Depends(get_db),
         card_id=generate_id(db, CreditCard.card_id, "K"),
         applicant_id=loan.applicant_id,
         application_id=loan.application_id,
+        bank_name=data.bank_name,
         card_name=data.card_name,
         card_last4=f"{secrets.randbelow(10000):04d}",
         expiry_date=f"{today.month:02d}/{(today.year + 5) % 100:02d}",

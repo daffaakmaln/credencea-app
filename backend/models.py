@@ -83,6 +83,7 @@ class LoanApplication(Base):
     guarantor = Column(String(30))
     application_type = Column(String(20), default="new_card", server_default="new_card")
     target_card_id = Column(CHAR(5), nullable=True)   # diisi untuk kenaikan limit
+    card_name = Column(String(50), nullable=True)
     status = Column(String(20), default="submitted")
     created_at = Column(DateTime, server_default=func.now())
 
@@ -118,6 +119,7 @@ class CreditCard(Base):
     card_id = Column(CHAR(5), primary_key=True)
     applicant_id = Column(CHAR(5), ForeignKey("applicants.applicant_id"), nullable=False)
     application_id = Column(CHAR(5), ForeignKey("loan_applications.application_id"), unique=True)
+    bank_name = Column(String(50), nullable=True)
     card_name = Column(String(50))
     expiry_date = Column(String(7))                       # "05/29"
     due_day = Column(Integer, default=1, server_default="1")
@@ -145,3 +147,23 @@ class Payment(Base):
     due_date = Column(Date, nullable=False)
     paid_at = Column(DateTime, nullable=True)
     status = Column(String(20), default="unpaid")   # unpaid | paid | overdue
+
+
+# ---------- Kartu debit & auto-pay ----------
+class DebitCard(Base):
+    __tablename__ = "debit_cards"
+    debit_card_id = Column(CHAR(5), primary_key=True)
+    user_id = Column(CHAR(5), ForeignKey("users.user_id"), nullable=False)
+    bank_name = Column(String(50), nullable=False)
+    card_last4 = Column(CHAR(4), nullable=False)
+    balance = Column(DECIMAL(15, 2), default=0, server_default="0", nullable=False)
+
+
+class AutopayRule(Base):
+    __tablename__ = "autopay_rules"
+    rule_id = Column(CHAR(5), primary_key=True)
+    card_id = Column(CHAR(5), ForeignKey("credit_cards.card_id"), unique=True, nullable=False)
+    debit_card_id = Column(CHAR(5), ForeignKey("debit_cards.debit_card_id"), nullable=True)
+    is_enabled = Column(Boolean, default=False, server_default="false", nullable=False)
+    payment_type = Column(String(10), default="full", server_default="full", nullable=False)  # full | minimum
+    days_before_due = Column(Integer, default=3, server_default="3", nullable=False)
