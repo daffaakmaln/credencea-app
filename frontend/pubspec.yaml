@@ -48,6 +48,7 @@ flutter:
 
   assets:
     - assets/
+    - assets/icons/
     - assets/logo.svg
     - assets/colors.json
     - assets/textStyles.json

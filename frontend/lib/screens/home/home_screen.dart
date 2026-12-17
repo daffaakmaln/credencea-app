@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_text_styles.dart';
 import '../../services/auth_service.dart';
 import '../../services/loan_service.dart';
+import '../../widgets/custom_button.dart';
 import '../auth/welcome_screen.dart';
 import '../loans/loan_application_screen.dart';
 import '../loans/loan_detail_screen.dart';
+import 'riwayat_tab.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,14 +25,15 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Color _warningBg = Color(0xFFFEF3C7);
   static const Color _dangerColor = Color(0xFFB91C1C);
   static const Color _dangerBg = Color(0xFFFEE2E2);
-  static const Color _inkPrimary = Color(0xFF0F172A);
-  static const Color _inkSecondary = Color(0xFF475569);
+  static const Color _toggleTrackColor = Color(0xFFD9D9D9);
 
   Map<String, dynamic>? _user;
   List<Map<String, dynamic>> _loans = [];
   bool _isLoading = true;
   String? _error;
   String _selectedFilter = 'all';
+  int _selectedTabIndex = 0;
+  bool _isDarkMode = false;
 
   @override
   void initState() {
@@ -79,18 +83,18 @@ class _HomeScreenState extends State<HomeScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Konfirmasi Logout',
-          style: AppTextStyles.h3SemiBold(color: _inkPrimary),
+          style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
         ),
         content: Text(
           'Apakah Anda yakin ingin keluar dari akun Credencea?',
-          style: AppTextStyles.h4Medium(color: _inkSecondary),
+          style: AppTextStyles.h4Medium(color: AppColors.blueCyan900),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             style: TextButton.styleFrom(
-              foregroundColor: _inkSecondary,
+              foregroundColor: AppColors.blueCyan900,
               minimumSize: const Size(72, 44),
             ),
             child: const Text('Batal'),
@@ -211,6 +215,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return total;
   }
 
+  Map<String, dynamic>? get _latestLoanWithScore {
+    for (final loan in _loans) {
+      if (loan['risk_score'] != null) return loan;
+    }
+    return null;
+  }
+
   String _formatAmount(dynamic value) {
     final num? parsed = value is num
         ? value
@@ -230,285 +241,404 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${sign}Rp $buffer';
   }
 
-  String _userInitials() {
-    final name = (_user?['full_name'] ?? 'U').toString().trim();
-    if (name.isEmpty) return 'U';
-    final parts = name.split(RegExp(r'\s+'));
-    if (parts.length == 1) return parts.first[0].toUpperCase();
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  String _displayFirstName() {
+    final fullName = (_user?['full_name'] ?? '').toString().trim();
+    if (fullName.isEmpty) return 'Pengguna';
+    return fullName.split(RegExp(r'\s+')).first;
   }
 
   Widget _buildHeader() {
-    final fullName = (_user?['full_name'] ?? 'Pengguna').toString();
-    final role = (_user?['role'] ?? 'user').toString().toUpperCase();
+    final displayName = _displayFirstName();
+    final isRiwayatTab = _selectedTabIndex == 1;
+    final headerTitle = isRiwayatTab ? 'Riwayat' : 'Halo, $displayName';
+    final headerSubtitle = isRiwayatTab
+        ? 'Status pengajuan kredit & kartu'
+        : 'Ringkasan keuangan Anda';
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: AppColors.blue900,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            _userInitials(),
-            style: AppTextStyles.h4Medium(
-              color: Colors.white,
-            ).copyWith(fontWeight: FontWeight.w700),
-          ),
-        ),
-        const SizedBox(width: 12),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Selamat datang,',
-                style: AppTextStyles.h5Medium(color: _inkSecondary),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.h3SemiBold(
-                        color: _inkPrimary,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.blue100.withValues(alpha: 0.6),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      role,
-                      style: AppTextStyles.h6Regular(
-                        color: AppColors.blue900,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          onPressed: _handleLogout,
-          tooltip: 'Logout',
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: _inkPrimary,
+          child: PopupMenuButton<String>(
+            tooltip: 'Menu akun',
+            offset: const Offset(0, 54),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(color: AppColors.gray300),
             ),
-          ),
-          icon: const Icon(Icons.logout_rounded, size: 20),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildHeroWalletCard() {
-    final approvedCount = _countForFilter('approved');
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.blue900, AppColors.blue700],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.blue900.withValues(alpha: 0.22),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+            onSelected: (value) {
+              if (value == 'logout') {
+                _handleLogout();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(
+                enabled: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      (_user?['full_name'] ?? 'Pengguna').toString(),
+                      style: AppTextStyles.h5Medium(
+                        color: AppColors.blue900,
+                      ).copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    if ((_user?['email'] ?? '').toString().isNotEmpty)
+                      Text(
+                        (_user?['email'] ?? '').toString(),
+                        style: AppTextStyles.h6Regular(
+                          color: AppColors.blueCyan900,
+                        ),
+                      ),
+                  ],
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+              ),
+              const PopupMenuDivider(),
+              PopupMenuItem<String>(
+                value: 'logout',
                 child: Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(
-                      Icons.shield_outlined,
-                      size: 14,
-                      color: AppColors.blueCyan100,
+                      Icons.logout_rounded,
+                      size: 18,
+                      color: _dangerColor,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     Text(
-                      'Credencea Credit Wallet',
-                      style: AppTextStyles.h6Regular(
-                        color: Colors.white,
-                      ).copyWith(fontWeight: FontWeight.w600, fontSize: 11),
+                      'Logout',
+                      style: AppTextStyles.h5Medium(color: _dangerColor),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
-              Text(
-                '$approvedCount aktif',
-                style: AppTextStyles.h5Medium(
-                  color: AppColors.blue100,
-                ).copyWith(fontWeight: FontWeight.w600),
-              ),
             ],
-          ),
-          const SizedBox(height: 18),
-          Text(
-            'Total Kredit Disetujui',
-            style: AppTextStyles.h5Medium(
-              color: Colors.white.withValues(alpha: 0.8),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _formatAmount(_totalApprovedAmount),
-            style: AppTextStyles.h2SemiBold(
-              color: Colors.white,
-            ).copyWith(fontSize: 28, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            (_user?['email'] ?? '').toString(),
-            style: AppTextStyles.h5Medium(
-              color: Colors.white.withValues(alpha: 0.72),
-            ),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: _openLoanApplication,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.blue900,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            child: Row(
+              children: [
+                SvgPicture.asset(
+                  'assets/icons/avatar_placeholder.svg',
+                  width: 50,
+                  height: 50,
                 ),
-                textStyle: AppTextStyles.h4Medium(
-                  color: AppColors.blue900,
-                ).copyWith(fontWeight: FontWeight.w700),
-              ),
-              icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
-              label: const Text('Ajukan Pinjaman Baru'),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              headerTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.h3SemiBold(
+                                color: AppColors.blue900,
+                              ).copyWith(height: 28 / 20),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          SvgPicture.asset(
+                            'assets/icons/icon_chevron_down.svg',
+                            width: 24,
+                            height: 24,
+                          ),
+                        ],
+                      ),
+                      Text(
+                        headerSubtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.h5Medium(
+                          color: AppColors.blueCyan900,
+                        ).copyWith(height: 18 / 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        _buildThemeToggle(),
+      ],
+    );
+  }
+
+  Widget _buildThemeToggle() {
+    return GestureDetector(
+      onTap: () => setState(() => _isDarkMode = !_isDarkMode),
+      child: Container(
+        width: 72,
+        height: 34,
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: _toggleTrackColor,
+          borderRadius: BorderRadius.circular(100),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              alignment: _isDarkMode
+                  ? Alignment.centerRight
+                  : Alignment.centerLeft,
+              child: Container(
+                width: 39,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.gray0,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  SvgPicture.asset(
+                    'assets/icons/icon_sun.svg',
+                    width: 24,
+                    height: 24,
+                  ),
+                  SvgPicture.asset(
+                    'assets/icons/icon_moon.svg',
+                    width: 19,
+                    height: 19,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCreditScoreCard() {
+    final scoredLoan = _latestLoanWithScore;
+    final hasScore = scoredLoan != null;
+    final scoreValue = hasScore
+        ? '${scoredLoan['risk_score']} (${scoredLoan['risk_label'] ?? '-'})'
+        : 'Belum tersedia';
+    final description = hasScore
+        ? 'Skor berdasarkan evaluasi risiko kredit pengajuan terakhir Anda.'
+        : 'Skor akan muncul setelah data kredit Anda tersedia.';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(
+        color: AppColors.gray0,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Skor kredit',
+            style: AppTextStyles.h5Medium(
+              color: AppColors.blueCyan900,
+            ).copyWith(height: 18 / 13),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            scoreValue,
+            style: AppTextStyles.h4Medium(
+              color: AppColors.blue900,
+            ).copyWith(height: 24 / 16),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            description,
+            style: AppTextStyles.h5Medium(
+              color: AppColors.blueCyan900,
+            ).copyWith(height: 18 / 13),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildSummaryMetrics() {
-    final approvedCount = _countForFilter('approved');
-    final reviewCount = _countForFilter('review');
-
-    return Row(
+  Widget _buildWalletSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _metricCard(
-            label: 'Total',
-            value: '${_loans.length}',
-            icon: Icons.receipt_long_rounded,
-            iconColor: AppColors.blue800,
-            iconBg: AppColors.blue0,
-          ),
+        Text(
+          'Dompet Anda',
+          style: AppTextStyles.h3SemiBold(
+            color: AppColors.blue900,
+          ).copyWith(height: 28 / 20),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _metricCard(
-            label: 'Disetujui',
-            value: '$approvedCount',
-            icon: Icons.check_circle_outline_rounded,
-            iconColor: _successColor,
-            iconBg: _successBg,
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+          decoration: BoxDecoration(
+            color: AppColors.gray0,
+            borderRadius: BorderRadius.circular(16),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _metricCard(
-            label: 'Review',
-            value: '$reviewCount',
-            icon: Icons.schedule_rounded,
-            iconColor: _warningColor,
-            iconBg: _warningBg,
+          child: Column(
+            children: [
+              InkWell(
+                onTap: _openLoanApplication,
+                borderRadius: BorderRadius.circular(9999),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    color: AppColors.blueCyan100,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: SvgPicture.asset(
+                    'assets/icons/icon_add.svg',
+                    width: 24,
+                    height: 24,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _loans.isEmpty
+                    ? 'Belum ada kartu'
+                    : '${_loans.length} Pengajuan Aktif',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.h4Medium(
+                  color: AppColors.blue900,
+                ).copyWith(height: 24 / 16),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  _loans.isEmpty
+                      ? 'Tambahkan kartu pertama Anda untuk mulai memantau limit dan tagihan.'
+                      : 'Ajukan pinjaman baru atau buka tab Riwayat untuk melihat detail pengajuan Anda.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.h5Medium(
+                    color: AppColors.blueCyan900,
+                  ).copyWith(height: 18 / 13),
+                ),
+              ),
+              const SizedBox(height: 28),
+              CustomButton(
+                text: 'Tambah kartu',
+                width: double.infinity,
+                height: 42,
+                backgroundColor: AppColors.blueCyan300,
+                textColor: AppColors.blue900,
+                borderRadius: 16,
+                showInnerShadow: false,
+                onPressed: _openLoanApplication,
+              ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _metricCard({
-    required String label,
-    required String value,
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
-  }) {
+  Widget _buildMonthlySummaryCard() {
+    final totalUsageText = _formatAmount(_totalApprovedAmount);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.gray0,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.gray300),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(10),
+          Text(
+            'Ringkasan bulan ini',
+            style: AppTextStyles.h4Medium(
+              color: AppColors.blue900,
+            ).copyWith(height: 24 / 16),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Total pemakaian',
+                      style: AppTextStyles.h5Medium(
+                        color: AppColors.blueCyan900,
+                      ).copyWith(height: 18 / 13),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      totalUsageText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.h3SemiBold(
+                        color: AppColors.blue900,
+                      ).copyWith(height: 28 / 20),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Total pembayaran',
+                      style: AppTextStyles.h5Medium(
+                        color: AppColors.blueCyan900,
+                      ).copyWith(height: 18 / 13),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Rp 0',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.h3SemiBold(
+                        color: AppColors.blue900,
+                      ).copyWith(height: 28 / 20),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Center(
+            child: Text(
+              _loans.isEmpty
+                  ? 'Belum ada aktivitas bulan ini.'
+                  : '${_loans.length} aktivitas pengajuan tercatat.',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.h5Medium(
+                color: AppColors.blueCyan900,
+              ).copyWith(height: 18 / 13),
             ),
-            child: Icon(icon, size: 18, color: iconColor),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            value,
-            style: AppTextStyles.h3SemiBold(
-              color: _inkPrimary,
-            ).copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: AppTextStyles.h5Medium(
-              color: _inkSecondary,
-            ).copyWith(fontSize: 12),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildBerandaContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildCreditScoreCard(),
+        const SizedBox(height: 30),
+        _buildWalletSection(),
+        const SizedBox(height: 30),
+        _buildMonthlySummaryCard(),
+      ],
     );
   }
 
@@ -534,7 +664,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: ChoiceChip(
               selected: selected,
               showCheckmark: false,
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.gray0,
               selectedColor: AppColors.blue900,
               side: BorderSide(
                 color: selected ? AppColors.blue900 : AppColors.gray300,
@@ -549,7 +679,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     label,
                     style: AppTextStyles.h5Medium(
-                      color: selected ? Colors.white : _inkPrimary,
+                      color: selected ? AppColors.gray0 : AppColors.blue900,
                     ).copyWith(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(width: 6),
@@ -560,14 +690,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? Colors.white.withValues(alpha: 0.2)
-                          : AppColors.gray200,
+                          ? AppColors.gray0.withValues(alpha: 0.2)
+                          : AppColors.blueCyan0,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '$count',
                       style: AppTextStyles.h6Regular(
-                        color: selected ? Colors.white : _inkSecondary,
+                        color: selected
+                            ? AppColors.gray0
+                            : AppColors.blueCyan900,
                       ).copyWith(fontWeight: FontWeight.w700, fontSize: 11),
                     ),
                   ),
@@ -577,70 +709,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
         }).toList(),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    final isTrulyEmpty = _loans.isEmpty;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.gray300),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.blue0,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 28,
-              color: AppColors.blue800,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            isTrulyEmpty
-                ? 'Belum ada pengajuan pinjaman'
-                : 'Tidak ada pengajuan di filter ini',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.h4Medium(
-              color: _inkPrimary,
-            ).copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isTrulyEmpty
-                ? 'Ajukan pinjaman pertama Anda untuk mendapatkan evaluasi risiko kredit otomatis.'
-                : 'Coba pilih filter status lain untuk melihat riwayat pengajuan Anda.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.h5Medium(color: _inkSecondary),
-          ),
-          if (isTrulyEmpty) ...[
-            const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: _openLoanApplication,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.blue900,
-                side: const BorderSide(color: AppColors.blue900),
-                minimumSize: const Size(0, 44),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Mulai Pengajuan'),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -656,7 +724,7 @@ class _HomeScreenState extends State<HomeScreen> {
       key: ValueKey(appId),
       padding: const EdgeInsets.only(bottom: 12),
       child: Material(
-        color: Colors.white,
+        color: AppColors.gray0,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -691,7 +759,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Text(
                         _formatAmount(loan['loan_amount']),
                         style: AppTextStyles.h4Medium(
-                          color: _inkPrimary,
+                          color: AppColors.blue900,
                         ).copyWith(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
@@ -699,7 +767,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         '$purpose • Tenor $tenor bln',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.h5Medium(color: _inkSecondary),
+                        style: AppTextStyles.h5Medium(
+                          color: AppColors.blueCyan900,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -747,6 +817,112 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildRiwayatContent() {
+    final filtered = _filteredLoans;
+    return RiwayatTab(
+      totalLoans: _loans.length,
+      approvedCount: _countForFilter('approved'),
+      processCount: _countForFilter('review'),
+      hasFilteredLoans: filtered.isNotEmpty,
+      filterChips: _buildFilterChips(),
+      loanCards: filtered.map(_buildLoanCard).toList(),
+      onAddCard: _openLoanApplication,
+    );
+  }
+
+  Widget _buildAnalitikContent() {
+    final approvedCount = _countForFilter('approved');
+    final reviewCount = _countForFilter('review');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Analitik Kredit',
+          style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _metricCard(label: 'Total', value: '${_loans.length}'),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _metricCard(label: 'Disetujui', value: '$approvedCount'),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _metricCard(label: 'Review', value: '$reviewCount'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _buildMonthlySummaryCard(),
+      ],
+    );
+  }
+
+  Widget _metricCard({required String label, required String value}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      decoration: BoxDecoration(
+        color: AppColors.gray0,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: AppTextStyles.h5Medium(color: AppColors.blueCyan900),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOtomatisContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Pembayaran Otomatis',
+          style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+          decoration: BoxDecoration(
+            color: AppColors.gray0,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            children: [
+              Text(
+                'Belum ada jadwal otomatis',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.h4Medium(color: AppColors.blue900),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Tambahkan kartu terlebih dahulu untuk mengatur pembayaran otomatis.',
+                textAlign: TextAlign.center,
+                style: AppTextStyles.h5Medium(color: AppColors.blueCyan900),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildErrorState() {
     return Center(
       child: Padding(
@@ -755,8 +931,8 @@ class _HomeScreenState extends State<HomeScreen> {
           constraints: const BoxConstraints(maxWidth: 420),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            color: AppColors.gray0,
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppColors.gray300),
           ),
           child: Column(
@@ -778,32 +954,97 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 16),
               Text(
                 'Gagal Memuat Data',
-                style: AppTextStyles.h3SemiBold(color: _inkPrimary),
+                style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
               ),
               const SizedBox(height: 8),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: AppTextStyles.h5Medium(color: _inkSecondary),
+                style: AppTextStyles.h5Medium(color: AppColors.blueCyan900),
               ),
               const SizedBox(height: 20),
-              SizedBox(
+              CustomButton(
+                text: 'Coba Lagi',
                 width: double.infinity,
-                height: 48,
-                child: FilledButton.icon(
-                  onPressed: _loadData,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.blue900,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Coba Lagi'),
-                ),
+                height: 44,
+                backgroundColor: AppColors.blueCyan300,
+                textColor: AppColors.blue900,
+                borderRadius: 16,
+                showInnerShadow: false,
+                onPressed: _loadData,
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNavigation() {
+    const items = [
+      ('Beranda', 'assets/icons/nav_beranda.svg'),
+      ('Riwayat', 'assets/icons/nav_riwayat.svg'),
+      ('Analitik', 'assets/icons/nav_analitik.svg'),
+      ('Otomatis', 'assets/icons/nav_otomatis.svg'),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.gray0,
+        border: Border(
+          top: BorderSide(color: AppColors.gray300, width: 1),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 76,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            child: Row(
+              children: List.generate(items.length, (index) {
+                final (label, iconAsset) = items[index];
+                final selected = _selectedTabIndex == index;
+
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: index == items.length - 1 ? 0 : 8,
+                    ),
+                    child: Material(
+                      color: selected ? AppColors.blueCyan100 : AppColors.gray0,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _selectedTabIndex = index),
+                        child: SizedBox(
+                          height: 52,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SvgPicture.asset(
+                                iconAsset,
+                                width: 20,
+                                height: 20,
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.h5Medium(
+                                  color: AppColors.blueCyan900,
+                                ).copyWith(height: 18 / 13),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
           ),
         ),
       ),
@@ -813,8 +1054,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.gray200,
+      backgroundColor: AppColors.blueCyan0,
+      bottomNavigationBar: _buildBottomNavigation(),
       body: SafeArea(
+        bottom: false,
         child: _isLoading
             ? const Center(
                 child: CircularProgressIndicator(color: AppColors.blue900),
@@ -827,47 +1070,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final horizontalPadding = constraints.maxWidth > 600
-                        ? (constraints.maxWidth - 560) / 2
-                        : 20.0;
+                        ? (constraints.maxWidth - 520) / 2
+                        : 34.0;
                     return ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
                         horizontalPadding,
-                        16,
+                        24,
                         horizontalPadding,
-                        32,
+                        28,
                       ),
                       children: [
                         _buildHeader(),
-                        const SizedBox(height: 20),
-                        _buildHeroWalletCard(),
-                        const SizedBox(height: 20),
-                        _buildSummaryMetrics(),
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Riwayat Pengajuan',
-                              style: AppTextStyles.h3SemiBold(
-                                color: _inkPrimary,
-                              ).copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              '${_filteredLoans.length} item',
-                              style: AppTextStyles.h5Medium(
-                                color: _inkSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        _buildFilterChips(),
-                        const SizedBox(height: 16),
-                        if (_filteredLoans.isEmpty)
-                          _buildEmptyState()
+                        const SizedBox(height: 30),
+                        if (_selectedTabIndex == 0)
+                          _buildBerandaContent()
+                        else if (_selectedTabIndex == 1)
+                          _buildRiwayatContent()
+                        else if (_selectedTabIndex == 2)
+                          _buildAnalitikContent()
                         else
-                          ..._filteredLoans.map(_buildLoanCard),
+                          _buildOtomatisContent(),
                       ],
                     );
                   },

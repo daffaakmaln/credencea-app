@@ -9,7 +9,6 @@ class AuthException implements Exception {
 
   @override
   String toString() => message;
-  
 }
 
 class AuthService {
@@ -66,7 +65,9 @@ class AuthService {
     if (response.statusCode == 201) {
       return jsonDecode(response.body) as Map<String, dynamic>;
     }
-    throw AuthException(_extractError(response, 'Registrasi gagal (${response.statusCode})'));
+    throw AuthException(
+      _extractError(response, 'Registrasi gagal (${response.statusCode})'),
+    );
   }
 
   /// Login user (POST /auth/login - OAuth2 form-urlencoded)
@@ -77,10 +78,7 @@ class AuthService {
     final response = await http.post(
       Uri.parse('$baseUrl/auth/login'),
       headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: {
-        'username': email.trim(),
-        'password': password,
-      },
+      body: {'username': email.trim(), 'password': password},
     );
 
     if (response.statusCode == 200) {
@@ -91,7 +89,9 @@ class AuthService {
       );
       return data;
     }
-    throw AuthException(_extractError(response, 'Login gagal (${response.statusCode})'));
+    throw AuthException(
+      _extractError(response, 'Login gagal (${response.statusCode})'),
+    );
   }
 
   /// Ambil profil user yang sedang login (GET /auth/me)
