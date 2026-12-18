@@ -4,10 +4,14 @@ import '../../constants/app_colors.dart';
 import '../../constants/app_text_styles.dart';
 import '../../services/auth_service.dart';
 import '../../services/loan_service.dart';
+import '../../services/wallet_service.dart';
 import '../../widgets/custom_button.dart';
 import '../auth/welcome_screen.dart';
 import '../loans/loan_application_screen.dart';
 import '../loans/loan_detail_screen.dart';
+import 'analitik_tab.dart';
+import 'beranda_cards_view.dart';
+import 'otomatis_tab.dart';
 import 'riwayat_tab.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -29,11 +33,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Map<String, dynamic>? _user;
   List<Map<String, dynamic>> _loans = [];
+  Map<String, dynamic>? _wallet;
+  Map<String, dynamic>? _creditScore;
+  Map<String, dynamic>? _monthlySummary;
+  List<Map<String, dynamic>> _scheduleEvents = [];
+  DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
   bool _isLoading = true;
   String? _error;
   String _selectedFilter = 'all';
   int _selectedTabIndex = 0;
   bool _isDarkMode = false;
+
+  String _formatMonthParam(DateTime date) {
+    return '${date.year}-${date.month.toString().padLeft(2, '0')}';
+  }
 
   @override
   void initState() {
@@ -46,15 +59,30 @@ class _HomeScreenState extends State<HomeScreen> {
       _isLoading = true;
       _error = null;
     });
+    final monthParam = _formatMonthParam(_selectedMonth);
     try {
       final results = await Future.wait([
         AuthService.getMe(),
         LoanService.getMyLoans(),
+        WalletService.getWallet().catchError((_) => <String, dynamic>{}),
+        WalletService.getCreditScore().catchError((_) => null),
+        WalletService.getMonthlySummary(monthParam).catchError((_) => <String, dynamic>{}),
+        WalletService.getPaymentSchedule(monthParam).catchError((_) => <String, dynamic>{}),
       ]);
       if (!mounted) return;
+      final scheduleMap = results[5] as Map<String, dynamic>;
+      final rawEvents = scheduleMap['events'];
       setState(() {
         _user = results[0] as Map<String, dynamic>;
         _loans = results[1] as List<Map<String, dynamic>>;
+        final walletMap = results[2] as Map<String, dynamic>;
+        _wallet = walletMap.isNotEmpty ? walletMap : null;
+        _creditScore = results[3] as Map<String, dynamic>?;
+        final summaryMap = results[4] as Map<String, dynamic>;
+        _monthlySummary = summaryMap.isNotEmpty ? summaryMap : null;
+        _scheduleEvents = rawEvents is List
+            ? rawEvents.whereType<Map<String, dynamic>>().toList()
+            : [];
         _isLoading = false;
       });
     } catch (e) {
@@ -64,6 +92,28 @@ class _HomeScreenState extends State<HomeScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _changeMonth(int delta) async {
+    final nextMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta, 1);
+    setState(() => _selectedMonth = nextMonth);
+    final monthParam = _formatMonthParam(nextMonth);
+    try {
+      final results = await Future.wait([
+        WalletService.getMonthlySummary(monthParam).catchError((_) => <String, dynamic>{}),
+        WalletService.getPaymentSchedule(monthParam).catchError((_) => <String, dynamic>{}),
+      ]);
+      if (!mounted) return;
+      final summaryMap = results[0];
+      final scheduleMap = results[1];
+      final rawEvents = scheduleMap['events'];
+      setState(() {
+        if (summaryMap.isNotEmpty) _monthlySummary = summaryMap;
+        _scheduleEvents = rawEvents is List
+            ? rawEvents.whereType<Map<String, dynamic>>().toList()
+            : [];
+      });
+    } catch (_) {}
   }
 
   Future<void> _openLoanApplication() async {
@@ -249,11 +299,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHeader() {
     final displayName = _displayFirstName();
-    final isRiwayatTab = _selectedTabIndex == 1;
-    final headerTitle = isRiwayatTab ? 'Riwayat' : 'Halo, $displayName';
-    final headerSubtitle = isRiwayatTab
-        ? 'Status pengajuan kredit & kartu'
-        : 'Ringkasan keuangan Anda';
+    late final String headerTitle;
+    late final String headerSubtitle;
+    switch (_selectedTabIndex) {
+      case 1:
+        headerTitle = 'Riwayat';
+        headerSubtitle = 'Status pengajuan kredit & kartu';
+        break;
+      case 2:
+        headerTitle = 'Analitik';
+        headerSubtitle = 'Analisis faktor penentu persetujuan kredit';
+        break;
+      case 3:
+        headerTitle = 'Otomatis';
+        headerSubtitle = 'Bayar tagihan otomatis dari kartu debit';
+        break;
+      default:
+        headerTitle = 'Halo, $displayName';
+        headerSubtitle = 'Ringkasan keuangan Anda';
+    }
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -630,6 +694,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBerandaContent() {
+    final hasCards = _wallet?['has_cards'] == true &&
+        (_wallet?['cards'] is List) &&
+        (_wallet!['cards'] as List).isNotEmpty;
+
+    if (hasCards) {
+      return BerandaCardsView(
+        wallet: _wallet!,
+        creditScore: _creditScore,
+        monthlySummary: _monthlySummary,
+        scheduleEvents: _scheduleEvents,
+        selectedMonth: _selectedMonth,
+        onChangeMonth: _changeMonth,
+        onViewScoreDetail: () => setState(() => _selectedTabIndex = 2),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -818,48 +898,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildRiwayatContent() {
-    final filtered = _filteredLoans;
+    final rawCards = _wallet?['cards'];
+    final walletCards = rawCards is List
+        ? rawCards.whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
+
     return RiwayatTab(
-      totalLoans: _loans.length,
-      approvedCount: _countForFilter('approved'),
-      processCount: _countForFilter('review'),
-      hasFilteredLoans: filtered.isNotEmpty,
-      filterChips: _buildFilterChips(),
-      loanCards: filtered.map(_buildLoanCard).toList(),
+      loans: _loans,
+      walletCards: walletCards,
       onAddCard: _openLoanApplication,
+      onOpenLoanDetail: (loan) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => LoanDetailScreen(loan: loan)),
+        );
+      },
     );
   }
 
   Widget _buildAnalitikContent() {
-    final approvedCount = _countForFilter('approved');
-    final reviewCount = _countForFilter('review');
+    final rawCards = _wallet?['cards'];
+    final walletCards = rawCards is List
+        ? rawCards.whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Analitik Kredit',
-          style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
-        ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: _metricCard(label: 'Total', value: '${_loans.length}'),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _metricCard(label: 'Disetujui', value: '$approvedCount'),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _metricCard(label: 'Review', value: '$reviewCount'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        _buildMonthlySummaryCard(),
-      ],
+    return AnalitikTab(
+      walletCards: walletCards,
+      onAddCard: _openLoanApplication,
     );
   }
 
@@ -888,38 +953,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildOtomatisContent() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Pembayaran Otomatis',
-          style: AppTextStyles.h3SemiBold(color: AppColors.blue900),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-          decoration: BoxDecoration(
-            color: AppColors.gray0,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            children: [
-              Text(
-                'Belum ada jadwal otomatis',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.h4Medium(color: AppColors.blue900),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Tambahkan kartu terlebih dahulu untuk mengatur pembayaran otomatis.',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.h5Medium(color: AppColors.blueCyan900),
-              ),
-            ],
-          ),
-        ),
-      ],
+    final rawCards = _wallet?['cards'];
+    final walletCards = rawCards is List
+        ? rawCards.whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
+
+    return OtomatisTab(
+      walletCards: walletCards,
+      onAddCard: _openLoanApplication,
     );
   }
 
